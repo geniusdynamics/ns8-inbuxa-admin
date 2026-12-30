@@ -1,15 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env python3
+from inbuxa_admin_ns8 import APP, POD, current, render, systemctl
 
-#
-# Copyright (C) 2023 Nethesis S.r.l.
-# SPDX-License-Identifier: GPL-3.0-or-later
-#
-
-# If the control reaches this step, the service can be enabled and started
-
-set -e
-
-# Redirect any output to the journal (stderr)
-exec 1>&2
-
-systemctl --user try-restart kickstart.service
+render(current())
+systemctl("daemon-reload")
+systemctl("try-restart", POD, APP)

@@ -1,0 +1,24 @@
+[Unit]
+Description=Inbuxa Admin web console
+BindsTo=inbuxa-admin.service
+PartOf=inbuxa-admin.service
+After=inbuxa-admin.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%E/state/environment
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/inbuxa-admin-app.pid %t/inbuxa-admin-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/inbuxa-admin-app.pid \
+    --cidfile %t/inbuxa-admin-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/inbuxa-admin.pod-id --replace -d --name inbuxa-admin-app \
+    --env-file=%E/state/admin.env \
+    --health-cmd="curl -fsS http://127.0.0.1:8080/" --health-interval=30s --health-timeout=5s \
+    --cap-drop=all --security-opt=no-new-privileges \
+    ${INBUXA_ADMIN_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/inbuxa-admin-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/inbuxa-admin-app.ctr-id
+PIDFile=%t/inbuxa-admin-app.pid
+Type=forking

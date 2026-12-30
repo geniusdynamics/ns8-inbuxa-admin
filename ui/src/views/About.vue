@@ -41,11 +41,7 @@
             <div class="logo-and-name">
               <div class="app-logo">
                 <img
-                  :src="
-                    app.logo
-                      ? app.logo
-                      : require('@/assets/module_default_logo.png')
-                  "
+                  :src="require('../../public/logo.png')"
                   :alt="app.name + ' logo'"
                 />
               </div>

@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "http://nethserver.org/json-schema/task/output/inbuxa-admin/get-defaults",
+  "title": "Discovered Inbuxa server choices",
+  "type": "object",
+  "required": ["servers"],
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["module_id", "module_uuid", "url", "label", "domains"],
+        "properties": {
+          "module_id": {"type": "string"},
+          "module_uuid": {"type": "string"},
+          "url": {"type": "string"},
+          "label": {"type": "string"},
+          "domains": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

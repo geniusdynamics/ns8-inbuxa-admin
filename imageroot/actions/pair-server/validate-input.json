@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Pair the Inbuxa Admin console",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "replace": {
+      "type": "boolean",
+      "description": "Replace a different console URL registered on the server."
+    }
+  }
+}
