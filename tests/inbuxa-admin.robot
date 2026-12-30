@@ -8,6 +8,9 @@ ${HOST}           admin.ns8-ci.test
 ${FIXTURE_KEY}    fixture-only-admin-key
 ${PROVIDER_ID}    inbuxa9001
 ${MAIL_DOMAIN}    ns8-ci.test
+${SCENARIO}       install
+${UPGRADE_BASE}   ghcr.io/geniusdynamics/inbuxa-admin:1.0.0-testing.1@sha256:457f42de6806cb25d0dc58126b870e77c561bd0f39e1453cc5c4f485b94becab
+${REPLICA_HOST}   replica.ns8-ci.test
 ${fixture_dir}    ${EMPTY}
 
 *** Keywords ***
@@ -72,7 +75,8 @@ Credential is private
 *** Test Cases ***
 Install Inbuxa Admin
     Start JMAP fixture
-    ${output} =    Run successfully    add-module ${IMAGE_URL} 1
+    ${initial_image} =    Set Variable If    $SCENARIO == "update"    ${UPGRADE_BASE}    ${IMAGE_URL}
+    ${output} =    Run successfully    add-module ${initial_image} 1
     # The add-module CLI uses api-cli --raw, which prints a Python mapping.
     ${module} =    Evaluate    ast.literal_eval($output)    modules=ast
     Set Suite Variable    ${module_id}    ${module}[module_id]
@@ -122,6 +126,45 @@ Import a write-only credential and pair
     Credential is private
     ${result} =    Run action    pair-server
     Should Be Equal    ${result}[pairing_state]    paired
+
+Upgrade a paired standalone instance
+    Skip If    $SCENARIO != "update"    Clean-install scenario
+    Run successfully
+    ...    api-cli run cluster/update-module --data '{"module_url":"${IMAGE_URL}","instances":["${module_id}"],"force":true}'
+    Wait Until Keyword Succeeds    2 min    5 sec    Console responds with configured origin
+    ${config} =    Run action    get-configuration
+    Should Not Be True    ${config}[replica]
+    Should Be Equal    ${config}[pairing_state]    paired
+    Credential is private
+    ${result} =    Run action    pair-server
+    Should Be Equal    ${result}[pairing_state]    paired
+
+Serve a replica without changing the registered console
+    ${original} =    Set Variable    ${module_id}
+    ${output} =    Run successfully    add-module ${IMAGE_URL} 1
+    ${replica} =    Evaluate    ast.literal_eval($output)["module_id"]    modules=ast
+    Set Suite Variable    ${module_id}    ${replica}
+    TRY
+        Run action    configure-module
+        ...    {"host":"${REPLICA_HOST}","admin_url":"https://${HOST}","server_mode":"manual","server_url":"${server_url}","replica":true}
+        ${result} =    Run action    pair-server
+        Should Be Equal    ${result}[pairing_state]    cors_verified
+        ${config} =    Run action    get-configuration
+        Should Be True    ${config}[replica]
+        Should Not Be True    ${config}[has_api_key]
+        ${refusal}    ${rc} =    Execute Command
+        ...    api-cli run module/${module_id}/pair-server --data '{"replace":true}' 2>&1
+        ...    return_rc=True
+        Should Not Be Equal As Integers    ${rc}    0
+        Should Contain    ${refusal}    replica_read_only
+        ${headers} =    Run successfully
+        ...    curl -kfSsI --max-time 10 --resolve ${REPLICA_HOST}:443:127.0.0.1 https://${REPLICA_HOST}/oauth/callback
+        Should Contain    ${headers}    200
+    FINALLY
+        Set Suite Variable    ${module_id}    ${original}
+        Run successfully    remove-module --no-preserve ${replica}
+    END
+    Console responds with configured origin
 
 Back up and restore console settings and credentials
     ${raw} =    Run successfully    api-cli run cluster/list-cluster-backup-endpoints

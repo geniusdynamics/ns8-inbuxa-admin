@@ -17,6 +17,15 @@
         <NsTile light>
           <cv-form @submit.prevent="save">
             <h3 class="spaced">{{ $t("settings.console") }}</h3>
+            <NsCheckbox
+              v-model="form.replica"
+              :label="$t('settings.replica')"
+              :disabled="busy"
+              class="spaced"
+            />
+            <p v-if="form.replica" class="spaced">
+              {{ $t("settings.replica_hint") }}
+            </p>
             <NsTextInput
               ref="host"
               v-model.trim="form.host"
@@ -42,7 +51,13 @@
               ref="admin_url"
               v-model.trim="form.admin_url"
               :label="$t('settings.admin_url')"
-              :helper-text="$t('settings.admin_url_hint')"
+              :helper-text="
+                $t(
+                  form.replica
+                    ? 'settings.replica_origin'
+                    : 'settings.admin_url_hint'
+                )
+              "
               :invalid-message="fieldErrors.admin_url"
               :disabled="busy"
               placeholder="https://admin.example.org"
@@ -97,6 +112,7 @@
               class="spaced"
             />
             <cv-select
+              v-if="!form.replica"
               v-model="form.pairing_mode"
               :label="$t('settings.pairing_mode')"
               :disabled="busy"
@@ -177,6 +193,7 @@ const initialForm = {
   mail_server: "",
   server_url: "",
   pairing_mode: "frontends_only",
+  replica: false,
 };
 
 export default {
@@ -275,7 +292,11 @@ export default {
       this.fieldErrors = {};
       this.error = "";
       try {
-        await this.runModuleTask("configure-module", this.form, false);
+        const data = { ...this.form };
+        if (data.replica) {
+          data.pairing_mode = "frontends_only";
+        }
+        await this.runModuleTask("configure-module", data, false);
         await this.loadConfiguration();
       } catch (errors) {
         this.showFailure(errors);

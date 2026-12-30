@@ -43,3 +43,39 @@ Inspect `runagent -m inbuxa-admin1 systemctl --user status inbuxa-admin.service 
 or `runagent -m inbuxa-admin1 podman healthcheck run inbuxa-admin-app` on the
 instance's node. A healthy console can still fail sign-in if the remote server
 doesn't recognize its origin or the browser cannot reach that server.
+
+## External load balancing
+
+The [upstream Helm chart](https://github.com/inbuxa/inbuxa-charts/blob/f1d9e298cd0aa950ab0bb61b84b21be306fc508d/charts/inbuxa/templates/console.yaml)
+serves identical static Admin containers through a Kubernetes Service.
+In [Admin 27.1-rc.32](https://github.com/inbuxa/inbuxa-admin/blob/v27.1-rc.32/src/services/auth/oauth.ts),
+the browser keeps OAuth state and the PKCE verifier in `sessionStorage`
+and constructs the callback from its current origin. Different replicas can
+serve that origin; they do not share an OAuth session database.
+
+1. Install an Admin instance per NS8 node and enable **Serve this instance
+   behind an external load balancer**. Set a distinct backend hostname for
+   every instance, the same public HTTPS console origin on all instances, and
+   the same browser-facing Inbuxa Server origin. For a Server cluster, use
+   its shared public endpoint, not an individual server's address.
+2. Use an external health-checking load balancer to serve the public HTTPS
+   origin and forward all paths, including `/oauth/callback` and assets.
+   Send each upstream request to its node's Traefik listener with that
+   instance's **backend hostname** as the HTTP `Host`; use matching TLS SNI
+   and certificate verification for HTTPS upstreams. For HTTP upstreams,
+   disable **Force HTTPS** on the backend instance and restrict the path
+   from the load balancer to the nodes to a trusted private network.
+   Do not redirect browsers to backend hostnames. Restrict direct access
+   to those hosts. Probe `/` with the same upstream hostname.
+3. Register the public origin once on the Server (`inbuxa:FrontEnds` or the
+   Server's managed Admin URL), with its `inbuxa-admin` public OAuth client
+   and exact `{origin}/oauth/callback` redirect. Replicas only verify CORS;
+   they reject credential import and registration changes. Do not register
+   the individual backend URLs.
+
+Use the same Admin image digest on every replica. During an upgrade, drain
+old replicas before serving HTML from a new version; a browser that received
+an older HTML entry point may still ask for older hashed assets. Session
+affinity is not needed for identical replicas, but the sign-in must remain
+in the same tab and on the same public origin. This module does not manage
+the load balancer, certificate for the public origin, or Server failover.

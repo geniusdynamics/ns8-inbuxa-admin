@@ -43,6 +43,10 @@ NethServer 6 is an interoperability target for the mail deployment, not a host
 for this module. NethServer 6's native IMAP/SMTP stack and generic JMAP servers
 are not selectable Inbuxa administration targets.
 
+For the 27.1 release candidate, Admin is pinned independently at
+`27.1-rc.32`. Standalone is still the default. To serve one public console
+from more than one NS8 node, see [external load balancing](docs/integration.md#external-load-balancing).
+
 ## Backup, restore and removal
 
 Use NS8 backups to save the module settings and its private pairing credential
