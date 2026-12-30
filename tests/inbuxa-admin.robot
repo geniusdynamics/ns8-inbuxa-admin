@@ -65,7 +65,8 @@ Credential is private
 Install Inbuxa Admin
     Start JMAP fixture
     ${output} =    Run successfully    add-module ${IMAGE_URL} 1
-    ${module} =    Evaluate    json.loads($output)    modules=json
+    # The add-module CLI uses api-cli --raw, which prints a Python mapping.
+    ${module} =    Evaluate    ast.literal_eval($output)    modules=ast
     Set Suite Variable    ${module_id}    ${module}[module_id]
     ${config} =    Run action    get-configuration
     Should Not Be True    ${config}[configured]
