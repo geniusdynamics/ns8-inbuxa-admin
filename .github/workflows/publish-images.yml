@@ -1,4 +1,6 @@
-name: "Publish images"
+# Keep the branch build and its tests in the same workflow. The original
+# default-branch "Publish images" trigger still targets the scaffold image.
+name: "Build Inbuxa Admin images"
 
 on:
   push:
@@ -17,6 +19,13 @@ jobs:
   module:
     needs: publish-images
     uses: NethServer/ns8-github-actions/.github/workflows/module-info.yml@v1
+  qemu:
+    needs: publish-images
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    uses: ./.github/workflows/test-module-qemu.yml
   trivy:
     needs: module
 
