@@ -91,7 +91,10 @@ Configure with a discovered JMAP provider
     Run successfully
     ...    redis-cli HSET module/${PROVIDER_ID}/srv/http/jmap module_id ${PROVIDER_ID} module_uuid ${uuid} node 1 url ${server_url} host 127.0.0.1 port ${port} mail_hostname mail.${MAIL_DOMAIN} mail_domain ${MAIL_DOMAIN} oauth_client_id ihasmail-inbuxa admin_url https://${HOST}
     ${authorizations} =    Run successfully    redis-cli SMEMBERS cluster/authorizations/module/${module_id}
-    Should Be Equal    ${authorizations}    traefik@node:routeadm
+    # Core adds self-administration on install. Redis sets are unordered.
+    ${expected} =    Evaluate    {"traefik@node:routeadm", "self:selfadm"}
+    ${grants} =    Evaluate    set($authorizations.splitlines())
+    Should Be Equal    ${grants}    ${expected}
     ${provider_reader} =    Run successfully    redis-cli EXISTS module/${PROVIDER_ID}/roles/reader
     Should Be Equal    ${provider_reader}    0
     ${defaults} =    Run action    get-defaults
