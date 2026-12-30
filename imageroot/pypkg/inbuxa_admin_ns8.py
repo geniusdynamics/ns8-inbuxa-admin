@@ -19,7 +19,7 @@ def current():
     return conf.settings(agent.read_envfile(str(conf.state() / "environment")))
 
 
-def providers(details=False):
+def providers():
     found = {}
     with agent.redis_connect(use_replica=True) as redis:
         records = agent.list_service_providers(redis, "jmap", "http", sortby="module_seq_desc")
@@ -32,32 +32,13 @@ def providers(details=False):
             continue
         if not module or uuid in found:
             continue
+        domain = record.get("mail_domain")
         found[uuid] = {
             "module_id": module, "module_uuid": uuid, "url": url,
             "label": record.get("ui_name") or module,
-            "domains": [],
+            "domains": [domain] if isinstance(domain, str) and domain else [],
         }
-    if details and found:
-        ordered = list(found.values())
-        results = agent.tasks.runp([
-            {"agent_id": "module/" + item["module_id"], "action": action, "data": {}}
-            for item in ordered for action in ("get-configuration", "list-domains")
-        ], extra={"isNotificationHidden": True})
-        for index, item in enumerate(ordered):
-            config, domains = [task_output(result) for result in results[index * 2:index * 2 + 2]]
-            listed = domains if isinstance(domains, list) else []
-            names = {domain["domain"] for domain in listed if isinstance(domain, dict)
-                     and isinstance(domain.get("domain"), str) and domain["domain"]}
-            if isinstance(config, dict) and isinstance(config.get("mail_domain"), str) and config["mail_domain"]:
-                names.add(config["mail_domain"])
-            item["domains"] = sorted(names)
     return found
-
-
-def task_output(result):
-    if isinstance(result, dict) and result.get("exit_code") == 0:
-        return result.get("output")
-    return None
 
 
 def validation_failure(error):

@@ -6,6 +6,8 @@ Suite Teardown    Stop JMAP fixture
 *** Variables ***
 ${HOST}           admin.ns8-ci.test
 ${FIXTURE_KEY}    fixture-only-admin-key
+${PROVIDER_ID}    inbuxa9001
+${MAIL_DOMAIN}    ns8-ci.test
 ${fixture_dir}    ${EMPTY}
 
 *** Keywords ***
@@ -36,11 +38,17 @@ Start JMAP fixture
 
 Stop JMAP fixture
     IF    $fixture_dir
+        Remove JMAP record
         Execute Command    if test -f ${fixture_dir}/pid; then kill $(cat ${fixture_dir}/pid); fi
         Execute Command
         ...    if command -v update-ca-trust >/dev/null; then rm -f /etc/pki/ca-trust/source/anchors/inbuxa-admin-ci.crt && update-ca-trust; else rm -f /usr/local/share/ca-certificates/inbuxa-admin-ci.crt && update-ca-certificates; fi
         Execute Command    rm -rf '${fixture_dir}'
     END
+
+Remove JMAP record
+    Run successfully    redis-cli DEL module/${PROVIDER_ID}/srv/http/jmap module/${PROVIDER_ID}/ui_name
+    Run successfully    redis-cli HDEL cluster/module_uuid ${PROVIDER_ID}
+    Run successfully    redis-cli HDEL cluster/module_node ${PROVIDER_ID}
 
 Console responds with configured origin
     ${body} =    Run successfully
@@ -73,16 +81,30 @@ Install Inbuxa Admin
     Should Not Be True    ${config}[has_api_key]
 
 Configure with a discovered JMAP provider
-    ${uuid} =    Run successfully    runagent -m ${module_id} printenv MODULE_UUID
-    Run successfully    redis-cli HSET module/${module_id}/srv/http/jmap url ${server_url}
+    # Inbuxa Server publishes under the inbuxa<N> image-derived ID. This
+    # fixture has the same Redis record but no agent or callable actions.
+    ${uuid} =    Run successfully    cat /proc/sys/kernel/random/uuid
+    ${port} =    Evaluate    $server_url.rsplit(":", 1)[1]
+    Run successfully    redis-cli HSET cluster/module_uuid ${PROVIDER_ID} ${uuid}
+    Run successfully    redis-cli HSET cluster/module_node ${PROVIDER_ID} 1
+    Run successfully    redis-cli SET module/${PROVIDER_ID}/ui_name 'Fixture Inbuxa Server'
+    Run successfully
+    ...    redis-cli HSET module/${PROVIDER_ID}/srv/http/jmap module_id ${PROVIDER_ID} module_uuid ${uuid} node 1 url ${server_url} host 127.0.0.1 port ${port} mail_hostname mail.${MAIL_DOMAIN} mail_domain ${MAIL_DOMAIN} oauth_client_id ihasmail-inbuxa admin_url https://${HOST}
+    ${authorizations} =    Run successfully    redis-cli SMEMBERS cluster/authorizations/module/${module_id}
+    Should Be Equal    ${authorizations}    traefik@node:routeadm
+    ${provider_reader} =    Run successfully    redis-cli EXISTS module/${PROVIDER_ID}/roles/reader
+    Should Be Equal    ${provider_reader}    0
     ${defaults} =    Run action    get-defaults
-    ${urls} =    Evaluate    [entry["url"] for entry in $defaults["servers"]]
-    Should Contain    ${urls}    ${server_url}
+    ${provider} =    Evaluate    {entry["module_id"]: entry for entry in $defaults["servers"]}[$PROVIDER_ID]
+    Should Be Equal    ${provider}[module_uuid]    ${uuid}
+    Should Be Equal    ${provider}[label]    Fixture Inbuxa Server
+    Should Be Equal    ${provider}[url]    ${server_url}
+    Should Contain    ${provider}[domains]    ${MAIL_DOMAIN}
     Run action    configure-module    {"host":"${HOST}","server_mode":"discovered","mail_server":"${uuid}"}
     ${config} =    Run action    get-configuration
     Should Be Equal    ${config}[mail_server]    ${uuid}
     Should Be Equal    ${config}[server_url]    ${server_url}
-    Run successfully    redis-cli DEL module/${module_id}/srv/http/jmap
+    Remove JMAP record
     ${config} =    Run action    get-configuration
     Should Be Equal    ${config}[pairing_state]    provider_changed
 

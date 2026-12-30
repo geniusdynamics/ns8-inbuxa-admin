@@ -3,12 +3,14 @@
 The systemd user units use `%E/state`, the same path as the core module agent
 (`~/.config/state`).
 
-- Providers advertise `module/<id>/srv/http/jmap` with a browser-facing `url`.
-  The picker identifies providers by the core `module_uuid` and uses
-  `get-configuration` and `list-domains` for optional labels and domain hints.
-  The Inbuxa Server module grants access through its standard `reader` role.
-  Other providers can be listed from service records even if enrichment is
-  unavailable. Partial records without a public origin are not selectable.
+- Inbuxa Server uses the image name `inbuxa`, so its instances publish
+  `module/inbuxa<N>/srv/http/jmap`. The picker reads public JMAP records and
+  uses the cluster's module UUID and display name, the advertised browser
+  `url`, and the optional `mail_domain` (the primary domain, not a full list).
+  Providers without a public origin are not selectable. Discovery calls no
+  provider actions and needs no server reader grant. NS8 would expand
+  `inbuxa@any:reader` to `module/inbuxa*/roles/reader`, also matching reader
+  roles on Admin and Webmail instances.
 - `get-defaults` reads current records. `jmap-changed` and
   `mail-settings-changed` invalidate pairing status if the selected provider
   changes its advertised origin. The console stays on the saved origin until

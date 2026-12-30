@@ -4,4 +4,4 @@ import sys
 
 from inbuxa_admin_ns8 import providers
 
-json.dump({"servers": list(providers(details=True).values())}, sys.stdout)
+json.dump({"servers": list(providers().values())}, sys.stdout)
