@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "imageroot" / "pypkg"))
 
 import inbuxa_admin_conf as conf
-from inbuxa_admin_jmap import Client, INBUXA, JmapError, NoRedirect
+from inbuxa_admin_jmap import Client, CORE, INBUXA, JmapError, NoRedirect
 
 
 class SettingsTests(unittest.TestCase):
@@ -76,7 +76,8 @@ class PairingTests(unittest.TestCase):
         self.assertIsNone(NoRedirect().redirect_request(None, None, 302, "", {}, "https://other.example.org"))
 
     def test_validate_capability_before_registering(self):
-        with patch.object(self.client, "request", return_value={"capabilities": {}}):
+        with patch.object(self.client, "request", return_value={"capabilities": {CORE: {}}}):
+            self.client.session(require_inbuxa=False)
             with self.assertRaisesRegex(JmapError, "not_inbuxa"):
                 self.client.register("https://admin.example.org")
 
@@ -121,5 +122,9 @@ class PairingTests(unittest.TestCase):
             self.assertTrue(self.client.bootstrap_pending())
         with patch.object(self.client, "request", return_value={
             "methodResponses": [["error", {"type": "unknownMethod"}, "0"]],
+        }):
+            self.assertFalse(self.client.bootstrap_pending())
+        with patch.object(self.client, "request", return_value={
+            "methodResponses": [["x:Bootstrap/get", {"list": [], "notFound": ["singleton"]}, "0"]],
         }):
             self.assertFalse(self.client.bootstrap_pending())

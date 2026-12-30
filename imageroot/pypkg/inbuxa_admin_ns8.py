@@ -93,10 +93,12 @@ def probe(config):
     key = conf.credential("api_key", url) if config["pairing_mode"] == "api_key" else ""
     recovery = conf.credential("recovery_admin", url) if config["pairing_mode"] == "bootstrap" else ""
     try:
-        Client(url, api_key=key, recovery_admin=recovery).session()
+        # Upstream adds its Inbuxa capability only to the authenticated
+        # session. Before import, validate the anonymous JMAP endpoint.
+        Client(url, api_key=key, recovery_admin=recovery).session(require_inbuxa=bool(key or recovery))
     except JmapError as error:
-        # A normal JMAP endpoint requires authentication. The protected
-        # import is intentionally a separate step after saving settings.
+        # A proxy can also require authentication for the public session.
+        # Allow settings to be saved before the protected credential import.
         if error.code not in ("server_auth_required", "credential_refused"):
             raise
 

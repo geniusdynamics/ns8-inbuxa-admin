@@ -20,7 +20,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/jmap/session":
             self.send_error(404)
-        elif self.headers.get("Authorization") != "Bearer " + KEY:
+        elif not self.headers.get("Authorization"):
+            self.reply({"capabilities": {"urn:ietf:params:jmap:core": {}}})
+        elif self.headers["Authorization"] != "Bearer " + KEY:
             self.send_error(401)
         else:
             self.reply({

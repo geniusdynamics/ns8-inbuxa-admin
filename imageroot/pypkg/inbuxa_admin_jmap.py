@@ -66,10 +66,16 @@ class Client:
         except (OSError, ValueError, RecursionError):
             raise JmapError("server_request_failed") from None
 
-    def session(self):
+    def session(self, *, require_inbuxa=True):
         session = self.request(SESSION)
-        if not isinstance(session.get("capabilities"), dict) or INBUXA not in session["capabilities"]:
-            raise JmapError("not_inbuxa")
+        capabilities = session.get("capabilities")
+        if not isinstance(capabilities, dict):
+            raise JmapError("invalid_jmap_response")
+        if INBUXA not in capabilities:
+            if require_inbuxa:
+                raise JmapError("not_inbuxa")
+            if CORE not in capabilities:
+                raise JmapError("invalid_jmap_response")
         return session
 
     def account(self):
@@ -107,11 +113,16 @@ class Client:
 
     def bootstrap_pending(self):
         try:
-            self.call("x:Bootstrap/get", {"ids": ["singleton"], "properties": ["id"]}, REGISTRY)
+            result = self.call("x:Bootstrap/get", {"ids": ["singleton"], "properties": ["id"]}, REGISTRY)
         except JmapError as error:
             if error.code == "method_unavailable":
                 return False
             raise
+        if "singleton" in (result.get("notFound") or []):
+            return False
+        entries = result.get("list")
+        if entries != [{"id": "singleton"}]:
+            raise JmapError("invalid_jmap_response")
         return True
 
     def temporary_key(self):

@@ -21,12 +21,13 @@ The systemd user units use `%E/state`, the same path as the core module agent
   Neither task accepts a credential. Import runs locally as the module agent,
   consumes standard input, and stores the value in a mode-0600 file in `state/`.
   `get-configuration` exposes only credential-presence flags.
-- Pairing checks the `urn:inbuxa:jmap` capability at `/jmap/session` when the
-  session is readable. A normal server answers 401 without credentials, so
-  saving an endpoint can succeed before authenticated verification. API-key
+- Saving checks JMAP reachability. Inbuxa advertises `urn:inbuxa:jmap` only
+  in authenticated sessions, and some deployments require authentication to
+  access `/jmap/session` at all. Saving an endpoint can succeed before
+  authenticated Inbuxa verification. API-key
   pairing checks the authenticated session and uses `inbuxa:FrontEnds/get` and
   `/set`, then checks CORS without authorization. Pre-registered mode only
-  verifies browser access when the session requires authentication.
+  verifies browser access; it cannot confirm Inbuxa identity or sign-in.
 - Bootstrap mode checks `x:Bootstrap/get`. First-time initialization and
   display of the permanent admin credentials belong to the upstream wizard.
   If a configured server accepts the recovery credential and permits API-key
