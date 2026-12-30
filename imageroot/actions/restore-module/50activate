@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from inbuxa_admin_ns8 import recover
+
+recover()

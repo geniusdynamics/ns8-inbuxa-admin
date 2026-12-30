@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec inbuxa-admin-refresh-provider

@@ -1,3 +1,3 @@
-# NS8 kickstart UI development
+# Inbuxa Admin NS8 UI development
 
-To develop kickstart UI please refer to [this section of the Developer manual](https://nethserver.github.io/ns8-core/ui/modules/#module-ui-development).
+See the [NS8 developer manual](https://nethserver.github.io/ns8-core/ui/modules/#module-ui-development).

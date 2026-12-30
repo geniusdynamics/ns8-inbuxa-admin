@@ -1,1 +1,18 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+import os
+import sys
+
+import agent
+
+from inbuxa_admin_ns8 import POD, current, systemctl
+
+systemctl("disable", "--now", POD)
+if current()["host"]:
+    try:
+        result = agent.tasks.run(agent.resolve_agent_id("traefik@node"), "delete-route",
+                                 data={"instance": os.environ["MODULE_ID"]})
+        if result["exit_code"] != 0:
+            raise RuntimeError
+    except Exception:
+        # Traefik also removes the route on the core module-removed event.
+        print(agent.SD_WARNING + "Could not remove the Inbuxa Admin route directly.", file=sys.stderr)

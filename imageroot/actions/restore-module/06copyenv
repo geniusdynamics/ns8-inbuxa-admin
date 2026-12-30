@@ -1,22 +1,10 @@
 #!/usr/bin/env python3
-
-#
-# Copyright (C) 2022 Nethesis S.r.l.
-# SPDX-License-Identifier: GPL-3.0-or-later
-#
-
-import sys
 import json
+import sys
+
 import agent
 
-request = json.load(sys.stdin)
+from inbuxa_admin_conf import environment, settings
 
-original_environment = request['environment']
-
-for evar in [
-        "TRAEFIK_HOST",
-        "TRAEFIK_HTTP2HTTPS",
-    ]:
-    agent.set_env(evar, original_environment[evar])
-
-agent.dump_env()
+saved = json.load(sys.stdin)["environment"]
+agent.mset_env(environment(settings(saved)))

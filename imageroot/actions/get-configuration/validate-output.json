@@ -1,36 +1,28 @@
 {
-    "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
-    "examples": [
-        {
-            "host": "kickstart.domain.org",
-            "http2https": true,
-            "lets_encrypt": true
-        }
-    ],
-    "type": "object",
-    "required": [
-        "host",
-        "http2https",
-        "lets_encrypt"
-    ],
-    "properties": {
-        "host": {
-            "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "idn-hostname"
-        },
-        "lets_encrypt": {
-            "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
-        },
-        "http2https": {
-            "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
-        }
-    }
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "http://nethserver.org/json-schema/task/output/inbuxa-admin/get-configuration",
+  "title": "Public Inbuxa Admin settings and health",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "host", "http2https", "lets_encrypt", "server_mode", "mail_server",
+    "server_url", "api_base_url", "admin_url", "pairing_mode", "configured",
+    "has_api_key", "has_recovery_admin", "pairing_state", "healthy"
+  ],
+  "properties": {
+    "host": {"type": "string"},
+    "http2https": {"type": "boolean"},
+    "lets_encrypt": {"type": "boolean"},
+    "server_mode": {"enum": ["discovered", "manual"]},
+    "mail_server": {"type": "string"},
+    "server_url": {"type": "string"},
+    "api_base_url": {"type": "string"},
+    "admin_url": {"type": "string"},
+    "pairing_mode": {"enum": ["bootstrap", "api_key", "frontends_only"]},
+    "configured": {"type": "boolean"},
+    "has_api_key": {"type": "boolean"},
+    "has_recovery_admin": {"type": "boolean"},
+    "pairing_state": {"enum": ["unpaired", "paired", "cors_verified", "bootstrap_ready", "provider_changed"]},
+    "healthy": {"type": "boolean"}
+  }
 }

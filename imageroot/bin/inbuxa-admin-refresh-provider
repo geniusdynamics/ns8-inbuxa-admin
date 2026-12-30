@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+import json
+import sys
+
+from inbuxa_admin_conf import settings_lock, write_private
+from inbuxa_admin_ns8 import current, provider_changed
+
+event = json.load(sys.stdin)
+with settings_lock():
+    saved = current()
+    if event.get("module_uuid") == saved["mail_server"] and provider_changed(saved):
+        # Settings always reads live records. Do not silently send browser
+        # traffic or saved credentials to a newly advertised origin.
+        write_private("pairing.json", "")

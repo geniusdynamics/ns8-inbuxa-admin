@@ -1,172 +1,59 @@
-# ns8-kickstart
+# Inbuxa Admin for NethServer 8
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+This NS8 module installs the [Inbuxa Admin](https://git.coffeylabs.org/inbuxa/inbuxa-admin)
+web console for one Inbuxa mail server. The console is a static web app in a
+rootless Podman pod; Traefik publishes it, and the browser connects directly to
+the configured Inbuxa server. There is no database or persistent container volume.
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-kickstart/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
+## Install and configure
 
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
+Install **Inbuxa Admin** on NS8 3.20.1 or newer. For a development build, use
+`add-module <module-image-url> 1` on the NS8 leader.
 
-1. Rename some references inside the repo:
+1. In Settings, enter the console hostname, set up HTTPS, and choose a discovered
+   Inbuxa server or enter its public JMAP origin, such as `https://mail.example.org`.
+   The origin must be reachable from the node and from browsers that use the
+   console. Do not include `/jmap`, a query, or credentials in the URL.
+2. Save. For an already registered console, select **Use a console registered on
+   the server** and click **Pair server** to verify browser access.
+3. To register a console on a configured external server, create an administrator
+   API key on that server, select API-key pairing, and import the key on the node
+   hosting this NS8 module. The example assumes a private file readable by the
+   operator and the `inbuxa-admin1` module on the current node:
+
+   ```bash
+   runagent -m inbuxa-admin1 inbuxa-admin-credential api_key < /path/to/private-file
    ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//') &&
-   git mv imageroot/systemd/user/kickstart.service imageroot/systemd/user/${modulename}.service &&
-   git mv imageroot/systemd/user/kickstart-app.service imageroot/systemd/user/${modulename}-app.service && 
-   git mv tests/kickstart.robot tests/${modulename}.robot &&
-   sed -i "s/kickstart/${modulename}/g" $(find .github/ * -type f) &&
-   git commit -a -m "Repository initialization"
-   ```
 
-1. Edit this `README.md` file, by replacing this section with your module
-   description
+   Then click **Pair server** in Settings. This registers the console URL and
+   checks the server's cross-origin response. Replacing an existing different
+   console requires explicit confirmation.
+4. For a fresh server in bootstrap mode, select bootstrap pairing and use the
+   same command with `recovery_admin` in place of `api_key`. The private file
+   contains `username:password`. Pairing verifies bootstrap readiness; complete
+   first-time setup in Inbuxa Admin's browser wizard so you can see and keep the
+   permanent administrator credentials. After the server is configured, pair
+   with an API key. Credentials can be cleared with
+   `runagent -m inbuxa-admin1 inbuxa-admin-credential api_key --clear`
+   (or `recovery_admin --clear`).
 
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
+Open the console from Settings or Status. Set up LDAP or OpenID Connect in
+**Settings > Security > Sign-in** inside Inbuxa Admin. NS8 hosts the console;
+NethServer 6 is an interoperability target for the mail deployment, not a host
+for this module. NethServer 6's native IMAP/SMTP stack and generic JMAP servers
+are not selectable Inbuxa administration targets.
 
-1. Commit and push your local changes
+## Backup, restore and removal
 
-## Install
+Use NS8 backups to save the module settings and its private pairing credential
+files. The Inbuxa server's configuration and mail are backed up on the server
+itself. Restore recreates the console route without requesting a new Let's
+Encrypt certificate; enable it in Settings when DNS is ready. A clone on a node
+where the original still owns the hostname requires a new hostname.
 
-Instantiate the module with:
+Use Software Center or `remove-module --no-preserve inbuxa-admin1` to remove
+the module. The server-side registration is left in place; remove it or revoke
+the imported key on the server when it is no longer needed.
 
-    add-module ghcr.io/nethserver/kickstart:latest 1
-
-The output of the command will return the instance name.
-Output example:
-
-    {"module_id": "kickstart1", "image_name": "kickstart", "image_url": "ghcr.io/nethserver/kickstart:latest"}
-
-## Configure
-
-Let's assume that the mattermost instance is named `kickstart1`.
-
-Launch `configure-module`, by setting the following parameters:
-- `host`: a fully qualified domain name for the application
-- `http2https`: enable or disable HTTP to HTTPS redirection (true/false)
-- `lets_encrypt`: enable or disable Let's Encrypt certificate (true/false)
-
-
-Example:
-
-```
-api-cli run configure-module --agent module/kickstart1 --data - <<EOF
-{
-  "host": "kickstart.domain.com",
-  "http2https": true,
-  "lets_encrypt": false
-}
-EOF
-```
-
-The above command will:
-- start and configure the kickstart instance
-- configure a virtual host for trafik to access the instance
-
-## Get the configuration
-You can retrieve the configuration with
-
-```
-api-cli run get-configuration --agent module/kickstart1
-```
-
-## Uninstall
-
-To uninstall the instance:
-
-    remove-module --no-preserve kickstart1
-
-## Update
-
-To Update the instance:
-
-    api-cli run update-module --data '{"module_url":"ghcr.io/nethserver/kickstart:latest","instances":["kickstart1"],"force":true}'
-
-## Smarthost setting discovery
-
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-kickstart starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
-
-Furthermore if smarthost setup is changed when kickstart is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
-
-See also the `systemd/user/kickstart.service` file.
-
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
-
-## Debug
-
-some CLI are needed to debug
-
-- The module runs under an agent that initiate a lot of environment variables (in /home/kickstart1/.config/state), it could be nice to verify them
-on the root terminal
-
-    `runagent -m kickstart1 env`
-
-- you can become runagent for testing scripts and initiate all environment variables
-  
-    `runagent -m kickstart1`
-
- the path become : 
-```
-    echo $PATH
-    /home/kickstart1/.config/bin:/usr/local/agent/pyenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/usr/
-```
-
-- if you want to debug a container or see environment inside
- `runagent -m kickstart1`
- ```
-podman ps
-CONTAINER ID  IMAGE                                      COMMAND               CREATED        STATUS        PORTS                    NAMES
-d292c6ff28e9  localhost/podman-pause:4.6.1-1702418000                          9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  80b8de25945f-infra
-d8df02bf6f4a  docker.io/library/postgres:15.5-alpine3.19          --character-set-s...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  postgresql-app
-9e58e5bd676f  docker.io/library/nginx:stable-alpine3.17  nginx -g daemon o...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  kickstart-app
-```
-
-you can see what environment variable is inside the container
-```
-podman exec  kickstart-app env
-TERM=xterm
-container=podman
-NGINX_VERSION=1.24.0
-PKG_RELEASE=1
-NJS_VERSION=0.7.12
-NGINX_IMAGE=docker.io/nginx:stable-alpine3.17
-CONFIG_DATABASE_URI="postgresql://postgres:Nethesis,1234@127.0.0.1:5432/toto"
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-HOME=/root
-```
-
-you can run a shell inside the container
-
-```
-podman exec -ti   kickstart-app sh
-/ # 
-```
-## Testing
-
-Test the module using the `test-module.sh` script:
-
-
-    ./test-module.sh <NODE_ADDR> ghcr.io/nethserver/kickstart:latest
-
-The tests are made using [Robot Framework](https://robotframework.org/)
-
-## UI translation
-
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/continuous.html#github-setup) to your repository
-- add your repository to [hosted.weblate.org]((https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+See [the NS8 integration notes](docs/integration.md) for the service record,
+pairing modes, and troubleshooting.
