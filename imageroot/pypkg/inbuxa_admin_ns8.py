@@ -95,13 +95,15 @@ def configure(request):
         activate(config)
         if pairing_target(saved) != pairing_target(config):
             conf.write_private("pairing.json", "")
-        if saved["server_url"] != config["server_url"]:
+        if config["replica"] or saved["server_url"] != config["server_url"]:
             for name in conf.SECRETS:
                 conf.write_private(name, "")
 
 
 def pairing_target(config):
-    return [config[key] for key in ("server_url", "admin_url", "mail_server", "pairing_mode")]
+    target = [config[key] for key in ("server_url", "admin_url", "mail_server", "pairing_mode")]
+    # Existing standalone installations keep their saved pairing status.
+    return [*target, "replica"] if config["replica"] else target
 
 
 def set_pairing_state(config, status):
@@ -120,6 +122,8 @@ def pair(request):
         config = current()
         if not config["server_url"] or not config["admin_url"]:
             raise conf.ConfigError("server_url", "configure_first")
+        if config["replica"] and (request.get("replace") or config["pairing_mode"] != "frontends_only"):
+            raise conf.ConfigError("pairing_mode", "replica_read_only")
         if provider_changed(config):
             raise conf.ConfigError("mail_server", "provider_changed")
         url = config["server_url"]
@@ -174,7 +178,7 @@ def configuration():
         config["api_base_url"] = config["server_url"]
         config["configured"] = bool(config["host"] and config["server_url"])
         for name in conf.SECRETS:
-            config["has_" + name] = bool(conf.credential(name, config["server_url"]))
+            config["has_" + name] = not config["replica"] and bool(conf.credential(name, config["server_url"]))
         config["pairing_state"] = "unpaired"
         record = json.loads(conf.read_private("pairing.json") or "{}")
         if record.get("target") == pairing_target(config):
@@ -198,7 +202,7 @@ def recover(clone=False):
             return
         # If the source still owns the hostname on this node, the clone
         # must choose its own hostname before the console comes online.
-        if clone and agent.http_route_in_use(domain=config["host"]):
+        if clone and (config["replica"] or agent.http_route_in_use(domain=config["host"])):
             agent.mset_env({"TRAEFIK_HOST": "", "ADMIN_URL": "", "TRAEFIK_LETS_ENCRYPT": "False"})
             return
         config["lets_encrypt"] = False

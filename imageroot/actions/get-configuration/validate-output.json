@@ -7,7 +7,7 @@
   "required": [
     "host", "http2https", "lets_encrypt", "server_mode", "mail_server",
     "server_url", "api_base_url", "admin_url", "pairing_mode", "configured",
-    "has_api_key", "has_recovery_admin", "pairing_state", "healthy"
+    "has_api_key", "has_recovery_admin", "pairing_state", "healthy", "replica"
   ],
   "properties": {
     "host": {"type": "string"},
@@ -23,6 +23,7 @@
     "has_api_key": {"type": "boolean"},
     "has_recovery_admin": {"type": "boolean"},
     "pairing_state": {"enum": ["unpaired", "paired", "cors_verified", "bootstrap_ready", "provider_changed"]},
-    "healthy": {"type": "boolean"}
+    "healthy": {"type": "boolean"},
+    "replica": {"type": "boolean"}
   }
 }

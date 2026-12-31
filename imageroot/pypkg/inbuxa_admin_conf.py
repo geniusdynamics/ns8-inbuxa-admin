@@ -19,6 +19,7 @@ FIELDS = {
     "server_url": ("API_BASE_URL", ""),
     "admin_url": ("ADMIN_URL", ""),
     "pairing_mode": ("PAIRING_MODE", "frontends_only"),
+    "replica": ("EXTERNAL_LB_REPLICA", False),
 }
 MODES = ("bootstrap", "api_key", "frontends_only")
 SECRETS = ("api_key", "recovery_admin")
@@ -133,10 +134,17 @@ def validate(request, current, providers):
     admin_url = request.get("admin_url", "")
     if not any(config[key] != current[key] for key in ("host", "http2https", "lets_encrypt")):
         admin_url = request.get("admin_url", current["admin_url"])
-    config["admin_url"] = origin(admin_url or f"{scheme}://{config['host']}", "admin_url")
-    if urlsplit(config["admin_url"]).hostname != config["host"]:
+    if config["replica"]:
+        config["admin_url"] = origin(admin_url, "admin_url")
+        if urlsplit(config["admin_url"]).hostname == config["host"]:
+            raise ConfigError("admin_url", "replica_needs_distinct_host")
+        if config["pairing_mode"] != "frontends_only":
+            raise ConfigError("pairing_mode", "replica_read_only")
+    else:
+        config["admin_url"] = origin(admin_url or f"{scheme}://{config['host']}", "admin_url")
+    if not config["replica"] and urlsplit(config["admin_url"]).hostname != config["host"]:
         raise ConfigError("admin_url", "admin_host_mismatch")
-    if scheme == "https" and not config["admin_url"].startswith("https://"):
+    if (config["replica"] or scheme == "https") and not config["admin_url"].startswith("https://"):
         raise ConfigError("admin_url", "admin_requires_https")
     if config["admin_url"].startswith("https://") and not config["server_url"].startswith("https://"):
         raise ConfigError("server_url", "mixed_content")

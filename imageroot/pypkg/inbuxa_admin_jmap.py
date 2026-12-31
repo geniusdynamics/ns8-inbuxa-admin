@@ -147,6 +147,11 @@ class Client:
         entries = reply.get("list")
         if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
             raise JmapError("operation_refused")
+        managed = entries[0].get("environmentAdminUrl")
+        if isinstance(managed, str) and managed:
+            if managed.rstrip("/") == admin_url:
+                return
+            raise ConfigError("admin_url", "managed_admin_url")
         existing = entries[0].get("adminUrl")
         if isinstance(existing, str) and existing.rstrip("/") == admin_url:
             return

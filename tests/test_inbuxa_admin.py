@@ -13,6 +13,24 @@ from inbuxa_admin_jmap import Client, CORE, INBUXA, JmapError, NoRedirect
 
 
 class SettingsTests(unittest.TestCase):
+    def test_replica_uses_distinct_backend_and_shared_https_origin(self):
+        defaults = conf.settings({})
+        request = {
+            "replica": True, "host": "backend.example.org", "server_mode": "manual",
+            "server_url": "https://mail.example.org", "admin_url": "https://admin.example.org",
+        }
+        self.assertFalse(defaults["replica"])
+        self.assertEqual(conf.validate(request, defaults, {})["admin_url"], request["admin_url"])
+        for changes, code in (
+            ({"admin_url": ""}, "invalid_origin"),
+            ({"admin_url": "http://admin.example.org"}, "admin_requires_https"),
+            ({"admin_url": "https://backend.example.org"}, "replica_needs_distinct_host"),
+            ({"pairing_mode": "api_key"}, "replica_read_only"),
+            ({"pairing_mode": "bootstrap"}, "replica_read_only"),
+        ):
+            with self.subTest(changes=changes), self.assertRaisesRegex(conf.ConfigError, code):
+                conf.validate({**request, **changes}, defaults, {})
+
     def test_origin_is_canonical_and_can_be_rendered_verbatim(self):
         self.assertEqual(conf.origin("https://Mail.example.org:443/"), "https://mail.example.org")
         self.assertEqual(conf.origin("http://[2001:db8::1]:8080"), "http://[2001:db8::1]:8080")
@@ -101,6 +119,15 @@ class PairingTests(unittest.TestCase):
             with self.assertRaisesRegex(conf.ConfigError, "existing_admin_url"):
                 self.client.register("https://admin.example.org")
             self.assertEqual(call.call_count, 1)
+
+    def test_server_managed_origin_is_never_overwritten(self):
+        with patch.object(self.client, "account", return_value="a1"), patch.object(
+            self.client, "call", return_value={"list": [{"environmentAdminUrl": "https://admin.example.org/"}]},
+        ) as call:
+            self.client.register("https://admin.example.org")
+            with self.assertRaisesRegex(conf.ConfigError, "managed_admin_url"):
+                self.client.register("https://other.example.org", replace=True)
+            self.assertEqual([args.args[0] for args in call.call_args_list], ["inbuxa:FrontEnds/get"] * 2)
 
     def test_remote_errors_are_redacted(self):
         with patch.object(self.client, "request", return_value={

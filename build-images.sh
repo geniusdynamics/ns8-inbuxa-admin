@@ -44,7 +44,7 @@ buildah config --entrypoint=/ \
     --label="org.nethserver.tcp-ports-demand=1" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.20.1" \
-    --label="org.nethserver.images=registry.coffeylabs.org/inbuxa/inbuxa-admin:2026.10.26.9@sha256:46bd6a71f35eb3cbb9d2438c142d7d173b327a112e59b8a4a0bb94a9e1c8f87b" \
+    --label="org.nethserver.images=registry.coffeylabs.org/inbuxa/inbuxa-admin:27.1-rc.32@sha256:675c604ad08439181f04861f2cc7902bcf1651dd69536a6e0890a1096d9bca7d" \
     "${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"
